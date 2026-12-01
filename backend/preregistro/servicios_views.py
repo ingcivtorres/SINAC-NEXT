@@ -62,6 +62,22 @@ def ruta_logo_constancia(nombre):
     raise FileNotFoundError(f'No se encontró el recurso requerido para la constancia: {nombre}')
 
 
+def imagen_logo_documento(nombre, ancho, alto_max=None):
+    """Inserta un logo institucional respetando su proporción natural (más extendida)."""
+    from reportlab.lib.utils import ImageReader
+    from reportlab.platypus import Image as PDFImage
+
+    ruta = ruta_logo_constancia(nombre)
+    iw, ih = ImageReader(ruta).getSize()
+    if not iw or not ih:
+        return PDFImage(ruta, width=ancho, height=ancho * .3)
+    alto = ancho * (ih / float(iw))
+    if alto_max is not None and alto > alto_max:
+        alto = alto_max
+        ancho = alto * (iw / float(ih))
+    return PDFImage(ruta, width=ancho, height=alto)
+
+
 def dibujar_pie_constancia(canvas, documento):
     canvas.saveState()
     canvas.setFont('Helvetica', 8)
@@ -866,8 +882,8 @@ class ServiciosEscolaresDocumentoView(APIView):
             inscripciones_egreso = list(inscripciones)
             prevalidacion = evaluar_prevalidacion_egreso(alumno, inscripciones_egreso, configuracion)
         if tipo in ('constancia', 'historial', 'calificaciones', 'inscripcion', 'egreso'):
-            logo_cinvestav = Image(ruta_logo_constancia('logociv.png'), width=1.4 * inch, height=.45 * inch, kind='proportional')
-            logo_sinac = Image(ruta_logo_constancia('SINAC5-removebg-preview.png'), width=1.4 * inch, height=.45 * inch, kind='proportional')
+            logo_cinvestav = imagen_logo_documento('logociv.png', 1.55 * inch)
+            logo_sinac = imagen_logo_documento('SINAC5-removebg-preview.png', 1.45 * inch)
             encabezado = Table(
                 [[
                     logo_cinvestav,
@@ -877,8 +893,7 @@ class ServiciosEscolaresDocumentoView(APIView):
                     ),
                     logo_sinac,
                 ]],
-                colWidths=[1.55 * inch, 4.1 * inch, 1.55 * inch],
-                rowHeights=[.58 * inch],
+                colWidths=[1.7 * inch, 3.8 * inch, 1.7 * inch],
             )
             encabezado.setStyle(TableStyle([
                 ('ALIGN', (0, 0), (-1, -1), 'CENTER'),

@@ -97,6 +97,8 @@ export default function PanelServiciosEscolares({session, onLogout}) {
     }
   }
 
+  // Se recarga solo al cambiar de sesión o de filtros; las funciones se recrean en cada render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { const controller = new AbortController(); cargar(controller.signal); return () => controller.abort(); }, [session.access, filters.q, filters.programa, filters.departamento, filters.estado]);
 
   useEffect(() => {
@@ -111,6 +113,8 @@ export default function PanelServiciosEscolares({session, onLogout}) {
       .then(data => { if (data) setReportes(data); })
       .catch(err => { if (err.name !== "AbortError") setError(err.message); });
     return () => controller.abort();
+    // Los reportes se piden al abrir la sección; los filtros se aplican al recargarla.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, session.access]);
 
   useEffect(() => { setMessage(""); setError(""); }, [active]);

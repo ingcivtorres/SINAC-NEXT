@@ -65,11 +65,20 @@ def rol_de(user):
     return _sin_acentos(str(getattr(user, 'rol', '') or '').strip().lower())
 
 
+ROLES_QUE_PREVALECEN_SOBRE_SUPERUSUARIO = {'coordinacion', 'servicios'}
+
+
 def rol_efectivo(user):
-    """Rol de sesión/permisos: el mismo que recibe el frontend tras el login."""
-    if getattr(user, 'is_superuser', False):
+    """Rol de sesión/permisos: el mismo que recibe el frontend tras el login.
+
+    Un superusuario se trata como administrador, salvo que tenga asignado de forma
+    explícita un rol de gestión distinto: en ese caso manda el rol, para que una
+    cuenta de Servicios Escolares o de Coordinación no herede todos los permisos.
+    """
+    rol = normalizar_rol(getattr(user, 'rol', ''))
+    if getattr(user, 'is_superuser', False) and rol not in ROLES_QUE_PREVALECEN_SOBRE_SUPERUSUARIO:
         return 'admin'
-    return normalizar_rol(getattr(user, 'rol', ''))
+    return rol
 
 
 def es_admin(user):

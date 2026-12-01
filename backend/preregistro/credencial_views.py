@@ -197,7 +197,7 @@ def pdf_credencial(alumno, estado):
     # Reverso
     token = generar_token(alumno, 'impresa', estado['vigencia_hasta'])
     try:
-        c.drawImage(ImageReader(ruta_logo_constancia('logociv.png')), 4 * mm, alto - 15 * mm, 24 * mm, 11 * mm,
+        c.drawImage(ImageReader(ruta_logo_constancia('logociv.png')), 4 * mm, alto - 14 * mm, 32 * mm, 10 * mm,
                     preserveAspectRatio=True, anchor='w', mask='auto')
     except FileNotFoundError:
         pass

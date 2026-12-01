@@ -96,6 +96,8 @@ export default function PanelDirector({session, onLogout}) {
     }
   }, [solicitar, cargarExamenes, fallar, copy.messages.loadPanel]);
 
+  // Se recarga solo al cambiar de sesión o de filtros; las funciones se recrean en cada render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { cargarPanel(); }, [session.access]);
 
   function cambiarSeccion(id) {

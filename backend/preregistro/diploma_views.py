@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 
 from .jurado_views import _es_coordinacion, _es_director_del_proyecto
 from .models import DefensaTesis, JuradoProyecto, ProyectoTesis
-from .servicios_views import ruta_logo_constancia
+from .servicios_views import imagen_logo_documento, ruta_logo_constancia
 
 VERDE = colors.HexColor('#00634F')
 VERDE_OSCURO = colors.HexColor('#004738')
@@ -198,8 +198,8 @@ class DiplomaDigitalView(APIView):
             fontSize=7.5, leading=10, alignment=1, textColor=GRIS,
         )
 
-        logo_cinvestav = Image(ruta_logo_constancia('logociv.png'), width=1.55 * inch, height=.5 * inch, kind='proportional')
-        logo_sinac = Image(ruta_logo_constancia('SINAC5-removebg-preview.png'), width=1.45 * inch, height=.48 * inch, kind='proportional')
+        logo_cinvestav = imagen_logo_documento('logociv.png', 1.7 * inch)
+        logo_sinac = imagen_logo_documento('SINAC5-removebg-preview.png', 1.55 * inch)
         encabezado = Table(
             [[
                 logo_cinvestav,
@@ -210,7 +210,7 @@ class DiplomaDigitalView(APIView):
                 ],
                 logo_sinac,
             ]],
-            colWidths=[1.7 * inch, 6.0 * inch, 1.7 * inch],
+            colWidths=[1.9 * inch, 5.6 * inch, 1.9 * inch],
         )
         encabezado.setStyle(TableStyle([
             ('ALIGN', (0, 0), (-1, -1), 'CENTER'),

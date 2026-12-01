@@ -54,6 +54,9 @@ const VIEW_TITLE_KEYS = {
   'error-403': 'page.error403',
   'error-404': 'page.error404',
 };
+const INACTIVITY_LIMIT_MS = 60 * 60 * 1000;
+const INACTIVITY_THROTTLE_MS = 30 * 1000;
+const INACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
 const KNOWN_VIEWS = new Set([...PUBLIC_VIEWS, ...Object.values(ROLE_HOME_VIEW)]);
 
 function clearAuthStorage(){
@@ -184,12 +187,27 @@ export default function App(){
   }
 
   const sesionActiva = Boolean(session);
+  const logoutRef = useRef(null);
+  logoutRef.current = handleLogout;
   useEffect(() => {
-    if (!sesionActiva) return;
-    const timeoutId = window.setTimeout(() => {
-      handleLogout('Tu sesión ha expirado por inactividad. Inicia sesión nuevamente.');
-    }, 1000 * 60 * 60);
-    return () => window.clearTimeout(timeoutId);
+    if (!sesionActiva) return undefined;
+    // El plazo se reinicia con cada interacción; antes contaba desde el inicio de sesión.
+    let timeoutId;
+    let ultimoReinicio = 0;
+    const expirar = () => logoutRef.current('Tu sesión ha expirado por inactividad. Inicia sesión nuevamente.');
+    const reiniciar = () => {
+      const ahora = Date.now();
+      if (ahora - ultimoReinicio < INACTIVITY_THROTTLE_MS) return;
+      ultimoReinicio = ahora;
+      window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(expirar, INACTIVITY_LIMIT_MS);
+    };
+    reiniciar();
+    INACTIVITY_EVENTS.forEach(evento => window.addEventListener(evento, reiniciar, {passive: true}));
+    return () => {
+      window.clearTimeout(timeoutId);
+      INACTIVITY_EVENTS.forEach(evento => window.removeEventListener(evento, reiniciar));
+    };
   }, [sesionActiva]);
 
   function handleLogout(reason = 'Tu sesión ha finalizado. Inicia sesión nuevamente para continuar.'){

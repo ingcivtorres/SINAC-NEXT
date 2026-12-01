@@ -38,3 +38,6 @@ respaldos/
 
 # Logs
 *.log
+
+# Documentos con contraseñas de demostración
+docs/*Credenciales*

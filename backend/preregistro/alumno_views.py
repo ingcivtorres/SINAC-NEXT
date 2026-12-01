@@ -3,6 +3,7 @@ import logging
 from xml.sax.saxutils import escape
 from django.db import IntegrityError, transaction
 from django.http import FileResponse
+from django.utils import timezone
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,12 +12,11 @@ from .models import Aspirante, ConfiguracionPrograma, Inscripcion, SolicitudAcad
 from .serializers import (
     SolicitudAcademicaSerializer,
 )
-import os
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter, landscape
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 
 from io import BytesIO
 from .views import (
@@ -24,8 +24,17 @@ from .views import (
 )
 from .inscripciones_views import _periodo_inscripcion_vigente
 from .roles import bloquear_si_egresado, es_alumno, es_gestion_academica, rol_efectivo
+from .servicios_views import imagen_logo_documento
 
 logger = logging.getLogger(__name__)
+
+
+def _logo_encabezado(nombre, ancho):
+    """Logo institucional con proporción natural; si falta el archivo, celda vacía."""
+    try:
+        return imagen_logo_documento(nombre, ancho)
+    except FileNotFoundError:
+        return Paragraph('', getSampleStyleSheet()['Normal'])
 
 
 class SolicitudAcademicaView(APIView):
@@ -152,10 +161,7 @@ class HorarioFormalDescargaView(APIView):
         datos_academicos = _datos_academicos_boleta(request.user)
         bio = BytesIO(); doc = SimpleDocTemplate(bio, pagesize=landscape(letter), rightMargin=.45*inch, leftMargin=.45*inch, topMargin=.4*inch, bottomMargin=.5*inch)
         styles = getSampleStyleSheet(); title = ParagraphStyle('HorarioFormalTitle', parent=styles['Title'], alignment=1, fontSize=13, leading=16, textColor=colors.HexColor('#00695c'))
-        def logo(name, width):
-            path = os.path.join('/app/frontend_assets', name)
-            return Image(path, width=width, height=width*.62) if os.path.exists(path) else Paragraph('', styles['Normal'])
-        header = Table([[logo('logociv.png', .72*inch), Paragraph('<b>Centro de Investigación y de Estudios Avanzados</b><br/><font size="12">Horario Académico</font>', title), logo('6-removebg-preview.png', .9*inch)]], colWidths=[1.05*inch,4.55*inch,1.05*inch])
+        header = Table([[_logo_encabezado('logociv.png', 1.25*inch), Paragraph('<b>Centro de Investigación y de Estudios Avanzados</b><br/><font size="12">Horario Académico</font>', title), _logo_encabezado('SINAC5-removebg-preview.png', 1.2*inch)]], colWidths=[1.45*inch,4.9*inch,1.4*inch])
         header.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'MIDDLE'),('ALIGN',(0,0),(0,0),'LEFT'),('ALIGN',(2,0),(2,0),'RIGHT'),('LINEBELOW',(0,0),(-1,-1),1,colors.HexColor('#00695c')),('BOTTOMPADDING',(0,0),(-1,-1),8)]))
         datos = Table([
             [Paragraph(f'<b>Alumno:</b> {request.user.nombre or "—"}', styles['BodyText']), Paragraph(f'<b>Matrícula:</b> {request.user.matricula or request.user.usuario or "—"}', styles['BodyText'])],
@@ -194,27 +200,236 @@ class ReinscripcionDescargaView(APIView):
     def get(self, request):
         if request.user.is_staff:
             return Response(status=status.HTTP_403_FORBIDDEN)
+
+        alumno = request.user
+        matricula = getattr(alumno, 'matricula', None) or getattr(alumno, 'usuario', None) or '—'
+        datos_academicos = _datos_academicos_boleta(alumno)
+        fecha_emision = timezone.localdate().strftime('%d/%m/%Y')
+
         bio = BytesIO()
-        doc = SimpleDocTemplate(bio, pagesize=letter, rightMargin=.8*inch, leftMargin=.8*inch, topMargin=.7*inch, bottomMargin=.7*inch)
-        styles = getSampleStyleSheet(); title = ParagraphStyle('ReinsTitle', parent=styles['Title'], textColor=colors.HexColor('#00695c'), alignment=1, fontSize=18)
-        story = [Paragraph('SINAC NEXT', title), Paragraph('FORMATO DE REINSCRIPCIÓN', styles['Heading2']), Spacer(1, 18), Paragraph(f'<b>Alumno:</b> {request.user.nombre}<br/><b>CURP:</b> {request.user.curp or "—"}<br/><b>Programa:</b> {request.user.programa or "—"}<br/><b>Unidad:</b> {request.user.unidad or "—"}', styles['BodyText']), Spacer(1, 30), Paragraph('Declaro que deseo reinscribirme al programa y acepto los términos académicos y administrativos vigentes.', styles['BodyText']), Spacer(1, 70), Paragraph('Firma del alumno: ___________________________________________', styles['BodyText'])]
-        # Reemplazar el bloque de firmas por un formato formal: línea arriba y etiqueta debajo.
-        story = story
-        sig_style = ParagraphStyle('SignatureLabel', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=8, leading=10, alignment=1)
-        firmas = Table([
-            ['________________________', '________________________', '________________________'],
-            [Paragraph('Firma del estudiante', sig_style), Paragraph('Jefe del Departamento de<br/>Coordinación Académica', sig_style), Paragraph('Servicios escolares', sig_style)]
-        ], colWidths=[2.2*inch]*3)
-        firmas.setStyle(TableStyle([('ALIGN',(0,0),(-1,-1),'CENTER'),('VALIGN',(0,0),(-1,-1),'MIDDLE'),('TOPPADDING',(0,0),(-1,0),14),('BOTTOMPADDING',(0,0),(-1,0),6)]))
-        story.extend([])
+        doc = SimpleDocTemplate(
+            bio,
+            pagesize=letter,
+            rightMargin=.55 * inch,
+            leftMargin=.55 * inch,
+            topMargin=.5 * inch,
+            bottomMargin=.55 * inch,
+        )
+        styles = getSampleStyleSheet()
+        brand = colors.HexColor('#00695c')
+        soft = colors.HexColor('#e7f3f1')
+        grid = colors.HexColor('#b8c7d1')
+        muted = colors.HexColor('#41515a')
+
+        title = ParagraphStyle(
+            'ReinsTitle',
+            parent=styles['Title'],
+            alignment=1,
+            textColor=brand,
+            fontSize=14,
+            leading=17,
+            spaceAfter=2,
+        )
+        subtitle = ParagraphStyle(
+            'ReinsSubtitle',
+            parent=styles['Heading2'],
+            alignment=1,
+            textColor=brand,
+            fontSize=13,
+            leading=16,
+            spaceBefore=4,
+            spaceAfter=8,
+        )
+        section = ParagraphStyle(
+            'ReinsSection',
+            parent=styles['Normal'],
+            fontName='Helvetica-Bold',
+            fontSize=10,
+            textColor=brand,
+            spaceBefore=4,
+            spaceAfter=8,
+        )
+        body = ParagraphStyle(
+            'ReinsBody',
+            parent=styles['Normal'],
+            fontSize=9.5,
+            leading=13,
+            textColor=colors.HexColor('#1f2a30'),
+            alignment=4,
+        )
+        label_style = ParagraphStyle(
+            'ReinsLabel',
+            parent=styles['Normal'],
+            fontName='Helvetica-Bold',
+            fontSize=8.5,
+            leading=10,
+        )
+        value_style = ParagraphStyle(
+            'ReinsValue',
+            parent=styles['Normal'],
+            fontSize=8.5,
+            leading=10,
+            wordWrap='CJK',
+        )
+        meta_style = ParagraphStyle(
+            'ReinsMeta',
+            parent=styles['Normal'],
+            fontSize=8.5,
+            leading=11,
+            textColor=muted,
+            alignment=1,
+        )
+        sig_style = ParagraphStyle(
+            'ReinsSignature',
+            parent=styles['Normal'],
+            fontName='Helvetica-Bold',
+            fontSize=8,
+            leading=10,
+            alignment=1,
+        )
+
+        header = Table(
+            [[
+                _logo_encabezado('logociv.png', 1.25 * inch),
+                Paragraph('<b>Centro de Investigación y de Estudios Avanzados</b>', title),
+                _logo_encabezado('SINAC5-removebg-preview.png', 1.2 * inch),
+            ]],
+            colWidths=[1.45 * inch, 4.1 * inch, 1.45 * inch],
+        )
+        header.setStyle(TableStyle([
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ALIGN', (0, 0), (0, 0), 'LEFT'),
+            ('ALIGN', (1, 0), (1, 0), 'CENTER'),
+            ('ALIGN', (2, 0), (2, 0), 'RIGHT'),
+            ('LINEBELOW', (0, 0), (-1, -1), 1, brand),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ]))
+
+        filas_datos = [
+            ['Nombre del alumno', alumno.nombre or '—', 'Matrícula', matricula],
+            ['CURP', alumno.curp or '—', 'Periodo escolar', datos_academicos['periodo_escolar']],
+            [datos_academicos['etiqueta_ciclo'], datos_academicos['numero_ciclo'], 'Departamento', alumno.departamento or '—'],
+            ['Programa', alumno.programa or '—', 'Unidad', alumno.unidad or '—'],
+            ['Usuario', alumno.usuario or '—', 'Fecha de emisión', fecha_emision],
+        ]
+        filas_datos = [
+            [
+                Paragraph(escape(str(valor)), label_style if indice in (0, 2) else value_style)
+                for indice, valor in enumerate(fila)
+            ]
+            for fila in filas_datos
+        ]
+        info = Table(filas_datos, colWidths=[1.55 * inch, 2.05 * inch, 1.55 * inch, 1.85 * inch])
+        info.setStyle(TableStyle([
+            ('GRID', (0, 0), (-1, -1), .4, grid),
+            ('BACKGROUND', (0, 0), (0, -1), soft),
+            ('BACKGROUND', (2, 0), (2, -1), soft),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 7),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 7),
+            ('TOPPADDING', (0, 0), (-1, -1), 7),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
+        ]))
+
+        declaracion = (
+            f'Declaro bajo protesta de decir verdad que deseo reinscribirme al programa '
+            f'<b>{escape(alumno.programa or "—")}</b> en la unidad <b>{escape(alumno.unidad or "—")}</b>, '
+            f'para el periodo escolar <b>{escape(str(datos_academicos["periodo_escolar"]))}</b>. '
+            'Acepto los términos académicos y administrativos vigentes del Cinvestav y me comprometo '
+            'a cumplir con los requisitos de reinscripción establecidos por Coordinación Académica '
+            'y Servicios Escolares.'
+        )
+
+        checklist = Table(
+            [
+                [Paragraph('<b>Verificación institucional</b>', ParagraphStyle(
+                    'ReinsCheckHead', parent=styles['Normal'], fontName='Helvetica-Bold',
+                    fontSize=9, textColor=colors.white, alignment=1,
+                ))],
+                [Paragraph('[ ] Documentación académica completa y vigente', body)],
+                [Paragraph('[ ] Situación escolar sin adeudos administrativos', body)],
+                [Paragraph('[ ] Cumplimiento de requisitos del periodo solicitado', body)],
+                [Paragraph('[ ] Visto bueno de Servicios Escolares / Coordinación Académica', body)],
+            ],
+            colWidths=[7.0 * inch],
+        )
+        checklist.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), brand),
+            ('BACKGROUND', (0, 1), (-1, -1), colors.HexColor('#f5f8fa')),
+            ('BOX', (0, 0), (-1, -1), .6, brand),
+            ('INNERGRID', (0, 1), (-1, -1), .3, grid),
+            ('LEFTPADDING', (0, 0), (-1, -1), 10),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 10),
+            ('TOPPADDING', (0, 0), (-1, -1), 7),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
+        ]))
+
+        firmas = Table(
+            [
+                ['________________________', '________________________', '________________________'],
+                [
+                    Paragraph('Firma del estudiante', sig_style),
+                    Paragraph('Jefe del Departamento de<br/>Coordinación Académica', sig_style),
+                    Paragraph('Servicios Escolares', sig_style),
+                ],
+            ],
+            colWidths=[2.2 * inch] * 3,
+        )
+        firmas.setStyle(TableStyle([
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('TOPPADDING', (0, 0), (-1, 0), 18),
+            ('BOTTOMPADDING', (0, 0), (-1, 0), 6),
+            ('TOPPADDING', (0, 1), (-1, 1), 4),
+        ]))
+
+        story = [
+            header,
+            Spacer(1, 10),
+            Paragraph('Formato de Reinscripción', subtitle),
+            Paragraph('SINAC NEXT · Gestión académica institucional', meta_style),
+            Spacer(1, 14),
+            Paragraph('Datos del alumno', section),
+            info,
+            Spacer(1, 16),
+            Paragraph('Declaración', section),
+            Paragraph(declaracion, body),
+            Spacer(1, 14),
+            checklist,
+            Spacer(1, 36),
+            firmas,
+        ]
+
         def pie_pagina(canvas, documento):
-            canvas.saveState(); canvas.setStrokeColor(colors.HexColor('#00695c'))
-            canvas.line(documento.leftMargin, .38*inch, letter[0]-documento.rightMargin, .38*inch)
-            canvas.setFont('Helvetica', 8); canvas.setFillColor(colors.HexColor('#41515a'))
-            canvas.drawCentredString(letter[0]/2, .2*inch, 'Documento generado por SINAC NEXT - Cinvestav Unidad Zacatenco'); canvas.restoreState()
-        doc.build(story, onFirstPage=pie_pagina, onLaterPages=pie_pagina); bio.seek(0)
-        _registrar_seguimiento(request.user, 'pendiente', 'Se generó una solicitud de reinscripción.', 'Aspirante', notificar=True, asunto='Solicitud de reinscripción')
-        return FileResponse(bio, as_attachment=True, filename=f'{request.user.usuario}_reinscripcion.pdf', content_type='application/pdf')
+            canvas.saveState()
+            canvas.setStrokeColor(brand)
+            canvas.setLineWidth(.6)
+            canvas.line(documento.leftMargin, .38 * inch, letter[0] - documento.rightMargin, .38 * inch)
+            canvas.setFont('Helvetica', 8)
+            canvas.setFillColor(muted)
+            canvas.drawCentredString(
+                letter[0] / 2,
+                .2 * inch,
+                'Documento generado por SINAC NEXT - Cinvestav Unidad Zacatenco',
+            )
+            canvas.restoreState()
+
+        doc.build(story, onFirstPage=pie_pagina, onLaterPages=pie_pagina)
+        bio.seek(0)
+        _registrar_seguimiento(
+            alumno,
+            'pendiente',
+            'Se generó una solicitud de reinscripción.',
+            'Aspirante',
+            notificar=True,
+            asunto='Solicitud de reinscripción',
+        )
+        return FileResponse(
+            bio,
+            as_attachment=True,
+            filename=f'{alumno.usuario}_reinscripcion.pdf',
+            content_type='application/pdf',
+        )
 
 
 def _datos_academicos_boleta(alumno):
@@ -260,11 +475,8 @@ class BoletaInscripcionView(APIView):
         doc = SimpleDocTemplate(bio, pagesize=letter, rightMargin=.55*inch, leftMargin=.55*inch, topMargin=.5*inch, bottomMargin=.5*inch)
         styles = getSampleStyleSheet()
         title = ParagraphStyle('BoletaTitle', parent=styles['Title'], alignment=1, textColor=colors.HexColor('#00695c'), fontSize=14)
-        def logo(name, width):
-            path = os.path.join('/app/frontend_assets', name)
-            return Image(path, width=width, height=width*.62) if os.path.exists(path) else Paragraph('', styles['Normal'])
-        header = Table([[logo('logociv.png', .72*inch), Paragraph('<b>Centro de Investigación y de Estudios Avanzados</b>', title), logo('6-removebg-preview.png', .9*inch)]], colWidths=[1.05*inch, 4.55*inch, 1.05*inch])
-        header.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'MIDDLE'),('LINEBELOW',(0,0),(-1,-1),1,colors.HexColor('#00695c'))]))
+        header = Table([[_logo_encabezado('logociv.png', 1.25*inch), Paragraph('<b>Centro de Investigación y de Estudios Avanzados</b>', title), _logo_encabezado('SINAC5-removebg-preview.png', 1.2*inch)]], colWidths=[1.45*inch, 4.1*inch, 1.45*inch])
+        header.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'MIDDLE'),('ALIGN',(0,0),(0,0),'LEFT'),('ALIGN',(2,0),(2,0),'RIGHT'),('LINEBELOW',(0,0),(-1,-1),1,colors.HexColor('#00695c'))]))
         story = [header, Spacer(1,12), Paragraph('Boleta de Inscripción', ParagraphStyle('BoletaHead', parent=styles['Heading2'], alignment=1, textColor=colors.HexColor('#00695c'))), Spacer(1,12)]
         datos = [['Nombre del alumno', request.user.nombre or '—', 'Matrícula', matricula], ['CURP', request.user.curp or '—', 'Periodo Escolar', datos_academicos['periodo_escolar']], [datos_academicos['etiqueta_ciclo'], datos_academicos['numero_ciclo'], 'Departamento', request.user.departamento or '—'], ['Programa', request.user.programa or '—', 'Unidad', request.user.unidad or '—']]
         label_style = ParagraphStyle('BoletaDataLabel', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=8.5, leading=10)

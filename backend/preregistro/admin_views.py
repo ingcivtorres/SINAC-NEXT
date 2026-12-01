@@ -53,7 +53,11 @@ class CoordinacionRolePermission(permissions.BasePermission):
 def rol_es_valido(value):
     raw = str(value or '').strip().lower()
     normalized = ''.join(ch for ch in unicodedata.normalize('NFKD', raw) if not unicodedata.combining(ch))
-    return raw in ROLE_ALIASES or normalized in ROLE_ALIASES or normalizar_rol(value) in set(ROLE_ALIASES.values())
+    if raw in ROLE_ALIASES or normalized in ROLE_ALIASES:
+        return True
+    # normalizar_rol() devuelve 'aspirante' para cualquier texto desconocido; eso no es un rol válido.
+    rol = normalizar_rol(value)
+    return rol in set(ROLE_ALIASES.values()) and (rol != 'aspirante' or 'aspirante' in normalized)
 
 
 def validar_password(password):

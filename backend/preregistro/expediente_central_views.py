@@ -27,7 +27,7 @@ from .serializers import (
     SolicitudAcademicaSerializer,
 )
 from .roles import es_director, es_gestion_academica, es_servicios
-from .servicios_views import ruta_logo_constancia
+from .servicios_views import imagen_logo_documento, ruta_logo_constancia
 from .seguridad import FORMATOS_IMAGEN, url_media
 
 logger = logging.getLogger(__name__)
@@ -174,12 +174,7 @@ class ExpedientePDFView(APIView):
             bottomMargin=.72 * inch,
         )
 
-        logo_cinvestav = PDFImage(
-            ruta_logo_constancia('logociv.png'),
-            width=1.4 * inch,
-            height=.45 * inch,
-            kind='proportional',
-        )
+        logo_cinvestav = imagen_logo_documento('logociv.png', 1.55 * inch)
         encabezado = Table(
             [[
                 logo_cinvestav,
@@ -196,8 +191,7 @@ class ExpedientePDFView(APIView):
                 ),
                 '',
             ]],
-            colWidths=[1.55 * inch, 4.1 * inch, 1.55 * inch],
-            rowHeights=[.58 * inch],
+            colWidths=[1.75 * inch, 3.9 * inch, 1.55 * inch],
         )
         encabezado.setStyle(TableStyle([
             ('ALIGN', (0, 0), (-1, -1), 'CENTER'),

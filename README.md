@@ -1,39 +1,63 @@
-# SINAC-NEXT
+# SINAC NEXT
 
-## Arquitectura propuesta
+Sistema de información académica para el posgrado del Cinvestav: preregistro y admisión,
+inscripciones y cargas académicas, tesis y defensa, expediente digital, egreso y credencial.
 
-Esta carpeta está preparada para una arquitectura híbrida con:
+## Arquitectura
 
-- Backend en Python + Django
-- Frontend en React
-- Camunda como motor de procesos
-- PostgreSQL como base de datos
-- Docker Compose para orquestación
+| Servicio | Tecnología | Dirección local |
+|---|---|---|
+| frontend | React 18 (Vite) servido por nginx | http://localhost:3000 |
+| backend | Django 5.2 + Django REST Framework (JWT) | http://localhost:8000/health/ |
+| camunda | Camunda 7.24 (procesos BPMN de `camunda/`) | http://localhost:8081 |
+| postgres | PostgreSQL 15 | localhost:5433 |
+| alertas | `generar_alertas_automatizadas` cada hora | — |
+| respaldos | `pg_dump` y archivos de `media`, cada 24 h en `./respaldos` | — |
 
-## Servicios
+Todos los puertos se publican solo en `127.0.0.1`.
 
-- Frontend: http://localhost:3000
-- Backend: http://localhost:8000/health
-- Camunda: http://localhost:8081
-- PostgreSQL: localhost:5433
+## Puesta en marcha
 
-## Ejecutar
+1. Copia `.env.example` como `.env` y define al menos `POSTGRES_PASSWORD`, `DJANGO_SECRET_KEY`
+   (50 caracteres o más) y `CAMUNDA_PASSWORD`. No subas `.env` al repositorio.
+2. Levanta los servicios:
+
+   ```powershell
+   docker compose up --build -d
+   docker compose exec backend python manage.py configurar_camunda
+   docker compose exec backend python manage.py crear_admin_sinac
+   ```
+
+3. Solo para demostración: `docker compose exec backend python manage.py cargar_datos_prueba`
+   crea cuentas por rol con contraseñas conocidas. No lo ejecutes en producción.
+
+Con `DJANGO_DEBUG=false` el backend corre con gunicorn y exige la clave secreta; con `true`
+usa `runserver` y acepta cualquier host. Para producción revisa también `DJANGO_HTTPS`,
+`DJANGO_ALLOWED_HOSTS`, `SINAC_URL_PUBLICA` y las variables `EMAIL_*` (sin SMTP no se envían correos).
+
+## Pruebas
 
 ```powershell
-docker compose up --build -d
+docker compose exec backend python manage.py test preregistro   # backend (PostgreSQL)
+cd frontend; npm ci; npm run lint; npm test                       # frontend (ESLint + Vitest/axe)
+python tests/smoke_test.py                                        # servicios arriba
 ```
 
-## Configuración de seguridad
+## Respaldos y restauración
 
-En producción, configura `DJANGO_SECRET_KEY` con una clave aleatoria y establece
-`DJANGO_DEBUG=False`. El backend no inicia en modo de producción si falta la clave.
-No guardes la clave en el repositorio. Por ejemplo, en PowerShell puedes generar
-una para la sesión actual con:
+El servicio `respaldos` deja en `./respaldos` un `sinac_AAAAMMDD_HHMM.dump` y un
+`..._media.tar.gz` diarios y conserva `RESPALDOS_DIAS` días (14 por omisión). Para restaurar:
 
 ```powershell
-$env:DJANGO_SECRET_KEY = (& .\.venv\Scripts\python.exe -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())")
-$env:DJANGO_DEBUG = "False"
+docker compose stop backend alertas
+docker compose exec -T postgres pg_restore -U camunda -d camunda --clean --if-exists < respaldos\sinac_AAAAMMDD_HHMM.dump
+docker compose run --rm -v ${PWD}\respaldos:/r --entrypoint sh backend -c "tar -xzf /r/sinac_AAAAMMDD_HHMM_media.tar.gz -C /app/media"
+docker compose start backend alertas
 ```
 
-Al usar Docker Compose, proporciona esas variables al proceso que ejecuta
-`docker compose up`; la clave no debe incluirse en el archivo Compose.
+Prueba la restauración periódicamente en un entorno aparte; un respaldo que no se ha restaurado
+no está comprobado.
+
+## Documentación
+
+Los manuales técnico y de usuario, los diagramas y el informe de auditoría están en `docs/`.

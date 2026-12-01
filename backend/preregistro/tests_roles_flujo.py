@@ -122,3 +122,17 @@ class FlujoRolesPanelTests(TestCase):
         self.assertEqual(login.data['role'], 'admin')
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
         self.assertEqual(self.client.get('/api/administracion/panel/').status_code, 200)
+
+
+class RolEfectivoSuperusuarioTests(TestCase):
+    """Un superusuario es admin, salvo que tenga un rol de gestión explícito."""
+
+    def test_superusuario_sin_rol_de_gestion_es_admin(self):
+        for rol in ('admin', 'aspirante', ''):
+            with self.subTest(rol=rol):
+                self.assertEqual(rol_efectivo(Aspirante(rol=rol, is_superuser=True)), 'admin')
+
+    def test_rol_de_gestion_explicito_prevalece_sobre_superusuario(self):
+        for rol in ('servicios', 'coordinacion'):
+            with self.subTest(rol=rol):
+                self.assertEqual(rol_efectivo(Aspirante(rol=rol, is_superuser=True)), rol)
