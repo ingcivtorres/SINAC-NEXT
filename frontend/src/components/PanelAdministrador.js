@@ -4,6 +4,7 @@ import DashboardAnalitico from './DashboardAnalitico';
 import {useAdminCopy} from './adminPanelTranslations';
 import {TablaHerramientas, TablaPaginacion, normalizarTexto, useTablaControl} from './TablaControles';
 import {alPulsarFondo} from '../a11yModales';
+import {mensajeDeRespuesta} from '../api';
 
 const ESTADOS = ['pendiente', 'iniciado', 'revision', 'aceptado'];
 const MENU_GROUPS = [
@@ -249,7 +250,7 @@ export default function PanelAdministrador({session, onLogout}) {
         return;
       }
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error || copy.messages.loadRecord);
+      if (!response.ok) throw new Error(mensajeDeRespuesta(body) || copy.messages.loadRecord);
       setAlumnoSeleccionado(body);
       setAlumnoAdminForm({
         programa: body.programa || '', departamento: body.departamento || '', unidad: body.unidad || '',
@@ -272,7 +273,7 @@ export default function PanelAdministrador({session, onLogout}) {
         return;
       }
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error || copy.messages.studentUpdateError);
+      if (!response.ok) throw new Error(mensajeDeRespuesta(body) || copy.messages.studentUpdateError);
       setAlumnosAdmin(previous => previous.map(alumno => alumno.id === body.id ? {...alumno, ...body} : alumno));
       setAlumnoSeleccionado(previous => ({...previous, ...body}));
       setMessage(copy.messages.studentUpdated);
@@ -297,7 +298,7 @@ export default function PanelAdministrador({session, onLogout}) {
         return;
       }
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error || copy.messages.studentUpdateError);
+      if (!response.ok) throw new Error(mensajeDeRespuesta(body) || copy.messages.studentUpdateError);
       setAlumnosAdmin(previous => previous.map(alumno => alumno.id === body.id ? {...alumno, ...body} : alumno));
       setAlumnoSeleccionado(previous => ({...previous, ...body}));
       setMessage(activar ? copy.messages.studentActivated : copy.messages.studentDeactivated);
@@ -384,7 +385,7 @@ export default function PanelAdministrador({session, onLogout}) {
         await cargarPanel(new AbortController().signal);
       } else if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        setError(body.error || copy.messages.deactivateError);
+        setError(mensajeDeRespuesta(body) || copy.messages.deactivateError);
       }
     } catch (err) {
       setError(err.message || copy.messages.deactivateException);
@@ -405,7 +406,7 @@ export default function PanelAdministrador({session, onLogout}) {
         return;
       }
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error || copy.messages.passwordResetError);
+      if (!response.ok) throw new Error(mensajeDeRespuesta(body) || copy.messages.passwordResetError);
       setError('');
       setMessage(copy.messages.passwordReset);
       await cargarAdministracion();
@@ -517,7 +518,7 @@ export default function PanelAdministrador({session, onLogout}) {
         return;
       }
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error || copy.messages.catalogError);
+      if (!response.ok) throw new Error(mensajeDeRespuesta(body) || copy.messages.catalogError);
       setCatalogForm({tipo: 'materia', clave: '', nombre: '', creditos: 4, profesor: '', horario: '', salon: 'salon_1', capacidad: 42});
       setCatalogEditing(false);
       await cargarAdministracion();
@@ -558,7 +559,7 @@ export default function PanelAdministrador({session, onLogout}) {
         return;
       }
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error || copy.messages.periodError);
+      if (!response.ok) throw new Error(mensajeDeRespuesta(body) || copy.messages.periodError);
       setPeriodoForm({nombre: '', apertura: '', cierre: '', fin_periodo: '', activo: true});
       setPeriodoEditing(false);
       await cargarAdministracion();

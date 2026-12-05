@@ -162,9 +162,15 @@ def _enviar_correo_notificacion(aspirante, asunto, mensaje):
     if not email_notifications_enabled():
         logger.info('Notificación por correo desactivada; se conserva el aviso interno para %s: %s', aspirante.correo, asunto)
         return False
-    remitente = getattr(settings, 'DEFAULT_FROM_EMAIL', None) or 'no-reply@sinac.local'
     destinatario = [aspirante.correo]
     try:
+        from preregistro import reglas
+        if reglas.usar_servicio_correos():
+            from preregistro.servicio_correos import ServicioCorreos
+            ServicioCorreos().enviar(destinatarios=destinatario, asunto=asunto, cuerpo=mensaje)
+            logger.info('Notificación enviada vía microser_correos a %s: %s', aspirante.correo, asunto)
+            return True
+        remitente = getattr(settings, 'DEFAULT_FROM_EMAIL', None) or 'no-reply@sinac.local'
         enviado = send_mail(asunto, mensaje, remitente, destinatario, fail_silently=False)
         if not enviado:
             logger.warning('El servidor de correo no confirmó la notificación a %s: %s', aspirante.correo, asunto)

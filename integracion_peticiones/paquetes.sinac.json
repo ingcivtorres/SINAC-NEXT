@@ -1,0 +1,74 @@
+{
+  "Catalogo": {
+    "Paquetes": {
+      "ASPIRANTE_REGISTRAR": {
+        "Funcion": "sinac.pkg_aspirante_registrar",
+        "Descripcion": "Registra un aspirante (lab). Devuelve id, usuario y correo.",
+        "EsLectura": false,
+        "Peticiones": [ "POST /api/preregistro/" ],
+        "Parametros": [
+          { "Nombre": "actor_id", "Tipo": "EnteroLargo", "Requerido": true },
+          { "Nombre": "usuario", "Tipo": "Texto", "Requerido": true },
+          { "Nombre": "email", "Tipo": "Texto", "Requerido": true },
+          { "Nombre": "nombre", "Tipo": "Texto", "Requerido": true },
+          { "Nombre": "apellido_paterno", "Tipo": "Texto" },
+          { "Nombre": "password_hash", "Tipo": "Texto" }
+        ]
+      },
+      "DOCUMENTO_REVISAR": {
+        "Funcion": "sinac.pkg_documento_revisar",
+        "Descripcion": "Marca un documento de aspirante como revisado o pendiente.",
+        "EsLectura": false,
+        "Peticiones": [ "PATCH /api/coordinacion/documentos/{id}/revision/" ],
+        "Parametros": [
+          { "Nombre": "actor_id", "Tipo": "EnteroLargo", "Requerido": true },
+          { "Nombre": "documento_id", "Tipo": "EnteroLargo", "Requerido": true },
+          { "Nombre": "estado", "Tipo": "Texto", "Requerido": true },
+          { "Nombre": "comentario", "Tipo": "Texto" }
+        ]
+      },
+      "SOLICITUD_ACADEMICA_RESOLVER": {
+        "Funcion": "sinac.pkg_solicitud_academica_resolver",
+        "Descripcion": "Acepta o rechaza una solicitud académica pendiente.",
+        "EsLectura": false,
+        "Peticiones": [ "PATCH /api/alumno/solicitudes-academicas/{id}/resolver/" ],
+        "Parametros": [
+          { "Nombre": "actor_id", "Tipo": "EnteroLargo", "Requerido": true },
+          { "Nombre": "solicitud_id", "Tipo": "EnteroLargo", "Requerido": true },
+          { "Nombre": "decision", "Tipo": "Texto", "Requerido": true },
+          { "Nombre": "comentario", "Tipo": "Texto", "Requerido": true }
+        ]
+      },
+      "INSCRIPCION_CONFIRMAR": {
+        "Funcion": "sinac.pkg_inscripcion_confirmar",
+        "Descripcion": "Crea filas de inscripción para un alumno en un periodo.",
+        "EsLectura": false,
+        "Peticiones": [ "POST /api/inscripciones/confirmar/" ],
+        "Parametros": [
+          { "Nombre": "actor_id", "Tipo": "EnteroLargo", "Requerido": true },
+          { "Nombre": "alumno_id", "Tipo": "EnteroLargo", "Requerido": true },
+          { "Nombre": "periodo_id", "Tipo": "EnteroLargo", "Requerido": true },
+          { "Nombre": "materia_ids", "Tipo": "ListaEnteros", "Requerido": true }
+        ]
+      }
+    },
+    "ErroresNegocio": {
+      "Validacion": [
+        "REGISTRO_DATOS_INVALIDOS",
+        "ESTADO_DOCUMENTO_INVALIDO",
+        "ESTADO_SOLICITUD_INVALIDO",
+        "SOLICITUD_DATOS_INVALIDOS",
+        "INSCRIPCION_DATOS_INVALIDOS"
+      ],
+      "NoEncontrado": [
+        "DOCUMENTO_NO_ENCONTRADO",
+        "SOLICITUD_NO_ENCONTRADA",
+        "ALUMNO_NO_ENCONTRADO",
+        "PERIODO_NO_ENCONTRADO",
+        "MATERIA_NO_ENCONTRADA"
+      ],
+      "Permiso": [ "ACCESO_DENEGADO", "ACTOR_INACTIVO" ],
+      "Conflicto": [ "CONFLICTO_ESTADO", "ERROR_PERSISTENCIA" ]
+    }
+  }
+}

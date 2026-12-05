@@ -43,6 +43,10 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # RequestId primero: deja el id en ContextVar para el resto (errores 5xx, logs).
+    'config.request_id.RequestIdMiddleware',
+    # ContratoErrores ve la respuesta al salir; necesita el request_id aún activo.
+    'config.api_errors.ContratoErroresMiddleware',
     'preregistro.historial.limpiar_actor_middleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
@@ -103,6 +107,7 @@ REST_FRAMEWORK = {
     'DEFAULT_RENDERER_CLASSES': (
         'rest_framework.renderers.JSONRenderer',
     ),
+    'EXCEPTION_HANDLER': 'config.api_errors.api_exception_handler',
     'DEFAULT_PAGINATION_CLASS': 'preregistro.paginacion.PaginacionOpcional',
     'PAGE_SIZE': 50,
     'DEFAULT_THROTTLE_CLASSES': (
@@ -184,10 +189,21 @@ if DEBUG and not EMAIL_HOST:
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
-    'formatters': {
-        'sinac': {'format': '%(asctime)s %(levelname)s %(name)s %(message)s'},
+    'filters': {
+        'request_id': {'()': 'config.request_id.RequestIdFilter'},
     },
-    'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'sinac'}},
+    'formatters': {
+        'sinac': {
+            'format': '%(asctime)s %(levelname)s %(name)s request_id=%(request_id)s %(message)s',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'sinac',
+            'filters': ['request_id'],
+        },
+    },
     'loggers': {
         'django.security': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
         'django.request': {'handlers': ['console'], 'level': 'ERROR', 'propagate': False},
@@ -203,3 +219,38 @@ STATIC_URL = 'static/'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Microservicio de peticiones (apagado por defecto; ORM/Camunda sin cambios).
+SINAC_USAR_SERVICIO_DATOS = os.getenv('SINAC_USAR_SERVICIO_DATOS', '0') == '1'
+SERVICIO_DATOS_URL = os.getenv('SERVICIO_DATOS_URL', '')
+SERVICIO_DATOS_RUTA = os.getenv('SERVICIO_DATOS_RUTA', '/api/v1/peticiones')
+SERVICIO_DATOS_TOKEN = os.getenv('SERVICIO_DATOS_TOKEN', '')
+SERVICIO_DATOS_CATALOGO = os.getenv('SERVICIO_DATOS_CATALOGO') or str(
+    BASE_DIR / 'operaciones_sinac.json'
+)
+SERVICIO_DATOS_TIMEOUT = int(os.getenv('SERVICIO_DATOS_TIMEOUT', '25'))
+if SINAC_USAR_SERVICIO_DATOS and not (SERVICIO_DATOS_URL and SERVICIO_DATOS_TOKEN):
+    raise ImproperlyConfigured(
+        'SINAC_USAR_SERVICIO_DATOS=1 requiere SERVICIO_DATOS_URL y SERVICIO_DATOS_TOKEN.'
+    )
+
+# microser_correos (apagado: Django EMAIL_* / send_mail como siempre).
+SINAC_USAR_SERVICIO_CORREOS = os.getenv('SINAC_USAR_SERVICIO_CORREOS', '0') == '1'
+SERVICIO_CORREOS_URL = os.getenv('SERVICIO_CORREOS_URL', '')
+SERVICIO_CORREOS_API_KEY = os.getenv('SERVICIO_CORREOS_API_KEY', '')
+# El micro hoy reconoce perfiles usicamm|copei hasta que exista perfil sinac.
+SERVICIO_CORREOS_INSTITUCION = os.getenv('SERVICIO_CORREOS_INSTITUCION', 'copei')
+SERVICIO_CORREOS_USUARIO = os.getenv('SERVICIO_CORREOS_USUARIO', '')
+SERVICIO_CORREOS_PASSWORD = os.getenv('SERVICIO_CORREOS_PASSWORD', '')
+SERVICIO_CORREOS_TIMEOUT = int(os.getenv('SERVICIO_CORREOS_TIMEOUT', '15'))
+if SINAC_USAR_SERVICIO_CORREOS and not (SERVICIO_CORREOS_URL and SERVICIO_CORREOS_API_KEY):
+    raise ImproperlyConfigured(
+        'SINAC_USAR_SERVICIO_CORREOS=1 requiere SERVICIO_CORREOS_URL y SERVICIO_CORREOS_API_KEY.'
+    )
+
+# microser_db (solo /ready; no ejecuta SQL por HTTP).
+SINAC_USAR_SERVICIO_DB = os.getenv('SINAC_USAR_SERVICIO_DB', '0') == '1'
+SERVICIO_DB_URL = os.getenv('SERVICIO_DB_URL', '')
+SERVICIO_DB_TIMEOUT = int(os.getenv('SERVICIO_DB_TIMEOUT', '5'))
+if SINAC_USAR_SERVICIO_DB and not SERVICIO_DB_URL:
+    raise ImproperlyConfigured('SINAC_USAR_SERVICIO_DB=1 requiere SERVICIO_DB_URL.')

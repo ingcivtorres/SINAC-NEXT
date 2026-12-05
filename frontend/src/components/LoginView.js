@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import civLogo from '../assets/logociv.png';
 import campusImage from '../assets/54088665669_251d9c0f8a_z.jpg';
+import {errorDesdeRespuesta, interpretarError} from '../api';
 import {normalizedRole} from '../roles';
 import {useLanguage} from '../translations';
 
@@ -31,16 +32,17 @@ function RecuperacionContrasena({enlace, onVolver}) {
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(enlace ? {...enlace, password} : {usuario: identificador.trim()}),
       });
-      const data = await res.json().catch(() => ({}));
-      if (res.status === 429) setError('Demasiadas solicitudes. Intenta nuevamente más tarde.');
-      else if (!res.ok) setError(data.detail || 'No fue posible completar la solicitud.');
-      else {
-        setMensaje(data.detail);
+      if (!res.ok) {
+        const info = await errorDesdeRespuesta(res);
+        setError(info.mensaje || 'No fue posible completar la solicitud.');
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setMensaje(data.detail || data.mensaje || 'Listo.');
         setTerminado(true);
         if (enlace) window.history.replaceState(null, '', '/');
       }
     } catch {
-      setError('No fue posible conectar con el servidor.');
+      setError(interpretarError().mensaje);
     }
     setEnviando(false);
   }
@@ -126,12 +128,17 @@ export default function LoginView({onBackHome, onLoginSuccess}){
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({usuario: normalizedUsuario, password}),
       });
-      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(res.status === 429 ? t('login.errorThrottled') : data.detail || t('login.errorCredentials'));
+        const info = await errorDesdeRespuesta(res);
+        setError(
+          info.categoria === 'LIMITE'
+            ? t('login.errorThrottled')
+            : info.mensaje || t('login.errorCredentials'),
+        );
         setLoading(false);
         return;
       }
+      const data = await res.json().catch(() => ({}));
 
       const authenticatedRole = normalizedRole(data.role ?? data.rol ?? role);
       setRole(authenticatedRole);
@@ -148,7 +155,7 @@ export default function LoginView({onBackHome, onLoginSuccess}){
         onLoginSuccess({role: authenticatedRole, access: data.access, refresh: data.refresh});
       }
     } catch {
-      setError(t('login.errorConnection'));
+      setError(interpretarError().mensaje || t('login.errorConnection'));
     }
     setLoading(false);
   }

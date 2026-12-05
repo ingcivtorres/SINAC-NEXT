@@ -27,6 +27,9 @@ dist/
 .DS_Store
 Thumbs.db
 
+# Suite de resultados (canónica en Residencias)
+Resultados-Implementacion/
+
 # Environment files
 .env
 .env.*
@@ -38,3 +41,5 @@ respaldos/
 
 # Logs
 *.log
+backend_error_log.txt
+backend/**/backend_error_log.txt

@@ -1,0 +1,51 @@
+# Overlay laboratorio Fase A/B — no sustituye docker-compose.yml.
+# Uso:
+#   docker compose -f docker-compose.yml -f docker-compose.sinac.yml up -d servicio_peticiones_sinac
+#   docker compose -f docker-compose.yml -f docker-compose.sinac.yml up -d envoy_sinac
+#
+# Requiere SQL aplicado (integracion_peticiones/sql) y variables en .env:
+#   PETICIONES_TOKEN_SERVICIO, PETICIONES_DB_PASSWORD
+
+services:
+  servicio_peticiones_sinac:
+    image: residencias-microser_peticiones:latest
+    # Alternativa si no hay imagen local:
+    # build:
+    #   context: ../Residencias/Microservicios/MICROSERVICIOS/microser_peticiones
+    container_name: sinac-servicio-peticiones
+    restart: unless-stopped
+    environment:
+      - BaseDatos__CadenaConexion=Host=postgres;Port=5432;Database=${POSTGRES_DB:-camunda};Username=app_peticiones;Password=${PETICIONES_DB_PASSWORD:?Defina PETICIONES_DB_PASSWORD};SSL Mode=Disable
+      - Seguridad__TokenServicio=${PETICIONES_TOKEN_SERVICIO:?Defina PETICIONES_TOKEN_SERVICIO (mín. 32)}
+      - PETICIONES_CATALOGO=/config/paquetes.sinac.json
+      - MAX_POOL=10
+      - QUEUE_LIMIT=50
+      - QUEUE_WAIT_MS=1500
+      - POOL_TIMEOUT_S=5
+      - COMMAND_TIMEOUT_S=8
+    volumes:
+      - ./integracion_peticiones/paquetes.sinac.json:/config/paquetes.sinac.json:ro
+    ports:
+      - "127.0.0.1:5094:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/live HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200 ' <&3"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+
+  envoy_sinac:
+    image: envoyproxy/envoy:v1.31-latest
+    container_name: sinac-envoy
+    restart: unless-stopped
+    volumes:
+      - ./integracion_peticiones/envoy.sinac.yaml:/etc/envoy/envoy.yaml:ro
+    ports:
+      - "127.0.0.1:8091:10000"
+      - "127.0.0.1:9902:9901"
+    depends_on:
+      servicio_peticiones_sinac:
+        condition: service_healthy

@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "nombre": "Contrato de errores para el frontend",
+  "regla": "El frontend decide qué mostrar por error.category. Nunca por error.code: los códigos pueden crecer o cambiar sin romper la vista.",
+  "respuesta_de_error": {
+    "forma": {
+      "status": "error",
+      "error": {
+        "code": "texto técnico (solo para registro y soporte)",
+        "category": "una de las categorías de abajo",
+        "message": "texto en español apto para el usuario",
+        "details": "objeto; puede traer campo, errors o referencia"
+      }
+    },
+    "cabecera_referencia": "X-Request-ID"
+  },
+  "como_leer_un_error": [
+    "1. Si la petición no llegó (sin red, CORS, servidor apagado): categoría SIN_CONEXION.",
+    "2. Si el cuerpo es JSON con error.category: usar esa categoría.",
+    "3. Si el cuerpo no es JSON o no trae category: buscar el código HTTP en 'http' de cada categoría; si no aparece, 4xx = VALIDACION y 5xx = INTERNO.",
+    "4. Si error.details.campo existe, el error es de un dato: mostrar error.message junto a ese campo, sea cual sea la categoría.",
+    "5. Si error.details.errors es una lista (validación de formato), marcar cada campo que indique 'loc' (último elemento) con su 'msg'.",
+    "6. Si la categoría pide referencia, mostrar la cabecera X-Request-ID o error.details.referencia para que el usuario la reporte."
+  ],
+  "categorias": {
+    "VALIDACION": {
+      "http": [400, 422],
+      "titulo": "Revisa los datos",
+      "mensaje": "Algunos datos no son válidos.",
+      "usar_mensaje_del_servidor": true,
+      "presentacion": "en_formulario",
+      "accion": "corregir",
+      "reintentar": false,
+      "mostrar_referencia": false
+    },
+    "NO_AUTENTICADO": {
+      "http": [401],
+      "titulo": "Inicia sesión",
+      "mensaje": "No se pudo confirmar tu identidad o tu sesión terminó.",
+      "usar_mensaje_del_servidor": true,
+      "presentacion": "en_formulario",
+      "accion": "iniciar_sesion",
+      "reintentar": false,
+      "mostrar_referencia": false
+    },
+    "SIN_PERMISO": {
+      "http": [403],
+      "titulo": "Sin permiso",
+      "mensaje": "No tienes permiso para realizar esta acción.",
+      "usar_mensaje_del_servidor": false,
+      "presentacion": "aviso",
+      "accion": "volver",
+      "reintentar": false,
+      "mostrar_referencia": false
+    },
+    "NO_ENCONTRADO": {
+      "http": [404],
+      "titulo": "No encontrado",
+      "mensaje": "Lo que buscas no existe o ya no está disponible.",
+      "usar_mensaje_del_servidor": false,
+      "presentacion": "aviso",
+      "accion": "volver",
+      "reintentar": false,
+      "mostrar_referencia": false
+    },
+    "CONFLICTO": {
+      "http": [409],
+      "titulo": "No se pudo aplicar el cambio",
+      "mensaje": "La información cambió mientras trabajabas. Recarga e inténtalo de nuevo.",
+      "usar_mensaje_del_servidor": true,
+      "presentacion": "aviso",
+      "accion": "recargar",
+      "reintentar": false,
+      "mostrar_referencia": false
+    },
+    "LIMITE": {
+      "http": [429],
+      "titulo": "Demasiados intentos",
+      "mensaje": "Espera un momento antes de intentar de nuevo.",
+      "usar_mensaje_del_servidor": false,
+      "presentacion": "aviso",
+      "accion": "esperar",
+      "reintentar": true,
+      "espera_segundos": 60,
+      "mostrar_referencia": false
+    },
+    "NO_DISPONIBLE": {
+      "http": [502, 503, 504],
+      "titulo": "Servicio no disponible",
+      "mensaje": "El servicio no está disponible por el momento. Intenta de nuevo en unos minutos.",
+      "usar_mensaje_del_servidor": false,
+      "presentacion": "aviso_global",
+      "accion": "reintentar",
+      "reintentar": true,
+      "espera_segundos": 10,
+      "mostrar_referencia": true
+    },
+    "INTERNO": {
+      "http": [500],
+      "titulo": "Algo salió mal",
+      "mensaje": "No pudimos completar la operación. Si se repite, reporta la referencia.",
+      "usar_mensaje_del_servidor": false,
+      "presentacion": "aviso_global",
+      "accion": "reportar",
+      "reintentar": false,
+      "mostrar_referencia": true
+    },
+    "SIN_CONEXION": {
+      "http": [],
+      "origen": "cliente",
+      "titulo": "Sin conexión",
+      "mensaje": "No se pudo contactar al servidor. Revisa tu conexión e intenta de nuevo.",
+      "usar_mensaje_del_servidor": false,
+      "presentacion": "aviso_global",
+      "accion": "reintentar",
+      "reintentar": true,
+      "espera_segundos": 5,
+      "mostrar_referencia": false
+    }
+  },
+  "presentaciones": {
+    "en_formulario": "Junto al formulario o al campo que falló; el usuario sigue en la misma pantalla.",
+    "aviso": "Mensaje visible en la pantalla actual, sin bloquearla.",
+    "aviso_global": "Banda o diálogo que indica que el problema no es del usuario."
+  },
+  "acciones": {
+    "corregir": "Dejar al usuario editar y volver a enviar.",
+    "iniciar_sesion": "Llevar al inicio de sesión; si ya está en el login, mostrar el mensaje ahí.",
+    "volver": "Ofrecer regresar a la pantalla anterior.",
+    "recargar": "Volver a pedir los datos y mostrarlos actualizados.",
+    "esperar": "Deshabilitar el botón durante espera_segundos.",
+    "reintentar": "Ofrecer un botón para intentar de nuevo después de espera_segundos.",
+    "reportar": "Mostrar la referencia para que el usuario la entregue a soporte."
+  }
+}

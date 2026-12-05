@@ -23,7 +23,9 @@ function etiquetaEstado(estado, copy) {
 
 function primerErrorApi(data, fallback) {
   if (!data || typeof data !== 'object') return fallback;
-  if (data.error || data.detail) return data.error || data.detail;
+  if (data.error && typeof data.error === 'object' && data.error.message) return data.error.message;
+  if (typeof data.error === 'string' && data.error) return data.error;
+  if (typeof data.detail === 'string' && data.detail) return data.detail;
   const valor = Object.values(data).find(item => typeof item === 'string' || Array.isArray(item));
   return (Array.isArray(valor) ? valor.join(' ') : valor) || fallback;
 }

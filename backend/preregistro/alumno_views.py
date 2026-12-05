@@ -104,6 +104,15 @@ class SolicitudAcademicaView(APIView):
         if len(respuesta) > 2000:
             return Response({'respuesta_revision': 'La respuesta no puede superar los 2000 caracteres.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        from preregistro import reglas
+        if reglas.usar_servicio_datos():
+            # Una llamada = una transacción en el micro; el ORM no escribe esta acción.
+            reglas.solicitud_academica_resolver(
+                request.user, solicitud, decision=estado, comentario=respuesta,
+            )
+            solicitud.refresh_from_db()
+            return Response(SolicitudAcademicaSerializer(solicitud).data)
+
         solicitud.estado = estado
         solicitud.respuesta_revision = respuesta
         solicitud.resuelta_por = request.user

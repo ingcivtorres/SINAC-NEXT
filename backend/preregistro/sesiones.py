@@ -72,7 +72,16 @@ class SolicitarRecuperacionView(APIView):
             'Si no solicitaste el cambio, ignora este mensaje; tu contraseña actual seguirá vigente.'
         )
         try:
-            send_mail('Restablecimiento de contraseña', mensaje, settings.DEFAULT_FROM_EMAIL, [user.correo])
+            from preregistro import reglas
+            if reglas.usar_servicio_correos():
+                from preregistro.servicio_correos import ServicioCorreos
+                ServicioCorreos().enviar(
+                    destinatarios=[user.correo],
+                    asunto='Restablecimiento de contraseña',
+                    cuerpo=mensaje,
+                )
+            else:
+                send_mail('Restablecimiento de contraseña', mensaje, settings.DEFAULT_FROM_EMAIL, [user.correo])
         except Exception:
             logger.exception('No se pudo enviar el correo de recuperación a la cuenta %s.', user.pk)
 

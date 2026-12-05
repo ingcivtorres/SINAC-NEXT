@@ -1,0 +1,124 @@
+# Variante Envoy PARA EL STACK SINAC (paquete de integración).
+# NO sustituye ni se aplica a docker/api_gateway/envoy.yaml del componente Residencias.
+# NO sustituye al Nginx de la SPA de SINAC: solo el path del microservicio de datos.
+#
+# Uso: montar en el servicio envoy_sinac del docker-compose.sinac.ejemplo.yml.
+# Red: solo interna / bind 127.0.0.1 (ver compose de ejemplo).
+# Timeout de /api/v1/peticiones: 30s (≥ SERVICIO_DATOS_TIMEOUT=25).
+
+static_resources:
+  listeners:
+  - name: listener_sinac
+    address:
+      socket_address: { address: 0.0.0.0, port_value: 10000 }
+    filter_chains:
+    - filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: ingress_sinac
+          codec_type: AUTO
+          always_set_request_id_in_response: true
+          local_reply_config:
+            mappers:
+            - filter:
+                status_code_filter:
+                  comparison:
+                    op: EQ
+                    value: { default_value: 429, runtime_key: local_reply_429 }
+              body_format_override:
+                content_type: "application/json; charset=utf-8"
+                json_format:
+                  status: "error"
+                  error:
+                    code: "LIMITE_DE_PETICIONES"
+                    category: "LIMITE"
+                    message: "Demasiadas solicitudes. Espera un momento e intenta de nuevo."
+                    details:
+                      origen: "gateway"
+                      referencia: "%REQ(X-REQUEST-ID)%"
+            - filter:
+                status_code_filter:
+                  comparison:
+                    op: EQ
+                    value: { default_value: 504, runtime_key: local_reply_504 }
+              body_format_override:
+                content_type: "application/json; charset=utf-8"
+                json_format:
+                  status: "error"
+                  error:
+                    code: "TIEMPO_AGOTADO"
+                    category: "NO_DISPONIBLE"
+                    message: "El servicio tardó demasiado en responder. Intenta de nuevo."
+                    details:
+                      origen: "gateway"
+                      referencia: "%REQ(X-REQUEST-ID)%"
+            - filter:
+                status_code_filter:
+                  comparison:
+                    op: GE
+                    value: { default_value: 502, runtime_key: local_reply_5xx }
+              body_format_override:
+                content_type: "application/json; charset=utf-8"
+                json_format:
+                  status: "error"
+                  error:
+                    code: "SERVICIO_NO_DISPONIBLE"
+                    category: "NO_DISPONIBLE"
+                    message: "El servicio no está disponible por el momento. Intenta de nuevo."
+                    details:
+                      origen: "gateway"
+                      referencia: "%REQ(X-REQUEST-ID)%"
+          route_config:
+            name: sinac_route
+            virtual_hosts:
+            - name: sinac_vh
+              domains: ["*"]
+              routes:
+              - match: { path: "/metrics" }
+                direct_response:
+                  status: 403
+                  body:
+                    inline_string: '{"status":"error","error":{"code":"METRICS_FORBIDDEN","category":"SIN_PERMISO","message":"Metrics only on internal network","details":{}}}'
+              - match: { prefix: "/health" }
+                route:
+                  cluster: servicio_peticiones_sinac
+                  timeout: 5s
+              - match: { prefix: "/api/v1/peticiones" }
+                route:
+                  cluster: servicio_peticiones_sinac
+                  timeout: 30s
+              - match: { prefix: "/api/v1/peticiones/" }
+                route:
+                  cluster: servicio_peticiones_sinac
+                  timeout: 30s
+              - match: { prefix: "/api" }
+                direct_response:
+                  status: 404
+                  body:
+                    inline_string: '{"status":"error","error":{"code":"RUTA_NO_ENCONTRADA","category":"NO_ENCONTRADO","message":"Ruta no configurada en envoy.sinac","details":{"origen":"gateway"}}}'
+              - match: { prefix: "/" }
+                direct_response:
+                  status: 404
+                  body:
+                    inline_string: '{"status":"error","error":{"code":"RUTA_NO_ENCONTRADA","category":"NO_ENCONTRADO","message":"Ruta no configurada en envoy.sinac","details":{"origen":"gateway"}}}'
+          http_filters:
+          - name: envoy.filters.http.router
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+  - name: servicio_peticiones_sinac
+    connect_timeout: 1s
+    type: STRICT_DNS
+    lb_policy: ROUND_ROBIN
+    load_assignment:
+      cluster_name: servicio_peticiones_sinac
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address: { address: servicio_peticiones_sinac, port_value: 8080 }
+
+admin:
+  address:
+    socket_address: { address: 0.0.0.0, port_value: 9901 }

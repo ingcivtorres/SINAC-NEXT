@@ -217,15 +217,24 @@ class NotificacionMasivaCoordinacionView(APIView):
 
             if notificaciones_email_activas:
                 try:
-                    resultado = send_mail(
-                        asunto,
-                        contenido,
-                        getattr(settings, 'DEFAULT_FROM_EMAIL', None) or 'no-reply@sinac.local',
-                        [aspirante.correo],
-                        fail_silently=False,
-                    )
-                    if not resultado:
-                        raise RuntimeError('El servidor de correo no confirmó el envío.')
+                    from preregistro import reglas
+                    if reglas.usar_servicio_correos():
+                        from preregistro.servicio_correos import ServicioCorreos
+                        ServicioCorreos().enviar(
+                            destinatarios=[aspirante.correo],
+                            asunto=asunto,
+                            cuerpo=contenido,
+                        )
+                    else:
+                        resultado = send_mail(
+                            asunto,
+                            contenido,
+                            getattr(settings, 'DEFAULT_FROM_EMAIL', None) or 'no-reply@sinac.local',
+                            [aspirante.correo],
+                            fail_silently=False,
+                        )
+                        if not resultado:
+                            raise RuntimeError('El servidor de correo no confirmó el envío.')
                 except Exception:
                     logger.warning(
                         'Falló el envío masivo de Coordinación al aspirante id=%s correo=%s',
@@ -264,6 +273,8 @@ class DocumentoRevisionCoordinacionView(APIView):
 
     def patch(self, request, pk):
         from django.utils import timezone
+
+        from preregistro import reglas
         try:
             documento = DocumentoAspirante.objects.get(pk=pk, aspirante__is_staff=False)
         except DocumentoAspirante.DoesNotExist:
@@ -271,6 +282,16 @@ class DocumentoRevisionCoordinacionView(APIView):
         revisado = request.data.get('revisado', True)
         if not isinstance(revisado, bool):
             return Response({'revisado': 'Envía verdadero o falso.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if reglas.usar_servicio_datos():
+            # Una llamada = una transacción en el micro; el ORM no escribe esta acción.
+            reglas.documento_revisar(
+                request.user, documento, revisado=revisado,
+                comentario=(request.data.get('comentario') or '').strip() or None,
+            )
+            aspirante = Aspirante.objects.prefetch_related('documentos', 'seguimientos').get(pk=documento.aspirante_id)
+            return Response(AspiranteCoordinacionSerializer(aspirante).data)
+
         documento.revisado = revisado
         documento.revisado_en = timezone.now() if revisado else None
         documento.save(update_fields=['revisado', 'revisado_en', 'updated_at'])

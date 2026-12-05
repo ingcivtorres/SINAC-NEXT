@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "servicio": "microser_peticiones · POST /api/v1/peticiones",
+  "nota": "Alineado con paquetes.sinac.json y sql/01_paquetes_sinac.sql (lab). Si llega catálogo/SQL oficial, sustituir manteniendo estas palabraClave. Lecturas siguen por ORM.",
+  "operaciones": {
+    "aspirante_registrar": {
+      "palabraClave": "ASPIRANTE_REGISTRAR",
+      "parametros": ["actor_id", "usuario", "email", "nombre", "apellido_paterno", "password_hash"]
+    },
+    "documento_revisar": {
+      "palabraClave": "DOCUMENTO_REVISAR",
+      "parametros": ["actor_id", "documento_id", "estado", "comentario"]
+    },
+    "solicitud_academica_resolver": {
+      "palabraClave": "SOLICITUD_ACADEMICA_RESOLVER",
+      "parametros": ["actor_id", "solicitud_id", "decision", "comentario"]
+    },
+    "inscripcion_confirmar": {
+      "palabraClave": "INSCRIPCION_CONFIRMAR",
+      "parametros": ["actor_id", "alumno_id", "periodo_id", "materia_ids"]
+    }
+  }
+}
